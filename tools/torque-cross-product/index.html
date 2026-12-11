@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>從力矩看外積</title>
+<meta name="claude:search" content="A 3D interactive teaching animation that introduces the vector cross product through torque: a wrench turns a nut, with position vector r, force F and torque τ = r × F drawn live. Teachers step through four scenes (why grip the end, right-hand rule, parallelogram area, determinant formula), drag to rotate the view, and adjust sliders for |r|, |F| and angles. Looks like a clean engineering drawing with blue, red and gold arrows. Also known as a cross product visualizer or torque simulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clear classroom explainer, a teacher's projector page.
+   IDEA: an engineering drawing sheet with a real wrench turning a nut on a bolt.
+   PICTURE: large rotatable 3D scene: wrench r (blue), force F (red), torque τ (gold), parallelogram, right-hand curl.
+   COLOUR and TYPE: drafting white / night slate; blue, red, gold accents; Noto Serif TC titles, Noto Sans TC body.
+   LAYOUT: title band, scene left (big) + lesson panel right; stacks under 900px as title, picture, controls. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf8,#111821);--paper:light-dark(#ffffff,#16202b);--ink:light-dark(#16202b,#e8edf2);
+--mute:light-dark(#5b6773,#9aa8b5);--line:light-dark(#dde3e8,#2a3746);--grid:light-dark(#e9eef2,#1f2b38);
+--r:light-dark(#1f5fbf,#6fa8ff);--f:light-dark(#d6452b,#ff7a5c);--t:light-dark(#b8860b,#f2c14e);
+--area:light-dark(rgba(31,95,191,.13),rgba(111,168,255,.16));--steel:light-dark(#8a97a3,#7b8a99);--btn:light-dark(#eef2f5,#223040)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+header{padding:22px max(4vw,16px) 8px;max-width:1320px;margin:auto}
+h1{font:700 clamp(28px,3.6vw,44px)/1.1 "Noto Serif TC",serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--mute);max-width:70ch}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:18px;padding:12px max(4vw,16px) 32px;max-width:1320px;margin:auto}
+.stage{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.fig{position:relative;min-height:520px;flex:1;touch-action:none;cursor:grab}
+.fig:active{cursor:grabbing}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mute);pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px}
+.legend b{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.panel{display:flex;flex-direction:column;gap:14px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tabs button,.btn{font:500 15px "Noto Sans TC",sans-serif;min-height:44px;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:10px;cursor:pointer;padding:6px 8px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--t);outline-offset:2px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{font:700 22px/1.25 "Noto Serif TC",serif;margin:0 0 8px}
+.card p{margin:0 0 8px}.card p:last-child{margin:0}
+.ask{border-left:3px solid var(--t);padding-left:10px;color:var(--mute);font-size:15px}
+.formula{font:500 19px/1.5 "Cambria Math","Times New Roman",serif;text-align:center;margin:10px 0;overflow-x:auto}
+.ctl{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.6em;align-items:center;gap:8px;font-size:15px}
+.ctl[hidden]{display:none}
+.ctl output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;height:28px;accent-color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1}
+.read{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px;font-variant-numeric:tabular-nums}
+.read dt{color:var(--mute)}.read dd{margin:0;text-align:right;white-space:nowrap;overflow-x:auto}
+.cr{color:var(--r)}.cf{color:var(--f)}.ct{color:var(--t)}
+.det{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;gap:2px 18px;border-left:2px solid var(--ink);border-right:2px solid var(--ink);padding:2px 12px;margin:8px auto;width:max-content;font-variant-numeric:tabular-nums;text-align:center}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.fig{min-height:400px}}
+@media(max-width:480px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{min-height:340px}}
+</style>
+</head>
+<body>
+<header>
+<h1>從力矩看外積：τ = r × F</h1>
+<p>轉動扳手時，「轉動效果」既有大小、也有方向——這正是空間向量外積要描述的東西。拖曳畫面可旋轉視角。</p>
+</header>
+<main>
+<section class="stage">
+<div class="fig" id="fig"><canvas id="cv"></canvas><span class="hint">拖曳旋轉視角・雙擊重設</span></div>
+<div class="legend">
+<span><b style="background:var(--r)"></b>位置向量 r（螺帽 → 施力點）</span>
+<span><b style="background:var(--f)"></b>力 F（每 1 N 畫 0.5 格）</span>
+<span><b style="background:var(--t)"></b>力矩 τ = r × F（每 1 N·m 畫 0.3 格）</span>
+</div>
+</section>
+<section class="panel">
+<div class="tabs" role="tablist" id="tabs"></div>
+<article class="card" id="lesson"></article>
+<div class="card">
+<div class="ctl"><label for="sR">|r| 扳手長</label><input type="range" id="sR" min="0.5" max="3" step="0.1" value="2.5"><output id="oR"></output></div>
+<div class="ctl"><label for="sF">|F| 力</label><input type="range" id="sF" min="0.5" max="5" step="0.1" value="3"><output id="oF"></output></div>
+<div class="ctl"><label for="sT">θ 夾角</label><input type="range" id="sT" min="0" max="360" step="1" value="90"><output id="oT"></output></div>
+<div class="ctl" id="cP" hidden><label for="sP">F 仰角</label><input type="range" id="sP" min="-60" max="60" step="1" value="0"><output id="oP"></output></div>
+<div class="row" style="margin-top:10px">
+<button class="btn" id="play">▶ 讓扳手轉起來</button>
+<button class="btn" id="reset">重設</button>
+</div>
+</div>
+<div class="card">
+<dl class="read" id="read"></dl>
+</div>
+</section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),fig=$('fig'),ctx=cv.getContext('2d');
+const S={scene:0,az:-0.65,el:0.55,alpha:0.35,h:0,play:false};
+const DEF={az:-0.65,el:0.55};
+const scenes=[
+{t:'1 握哪裡',h:'為什麼要握扳手尾端？',b:`<p>同樣的力，握得越遠越好轉；而只有<b>垂直於扳手</b>的分力 F<sub>⊥</sub> = |F| sin θ 在「轉」，平行分力只是在拉扳手。</p>
+<div class="formula">|τ| = |r| · |F| · sin θ</div>
+<p class="ask">想一想：θ 調到 0° 或 180° 時會怎樣？把 |r| 加倍，力矩變幾倍？</p>`},
+{t:'2 方向',h:'力矩是向量：右手定則',b:`<p>右手四指從 <span class="cr">r</span> 彎向 <span class="cf">F</span>，大拇指所指就是 <span class="ct">τ</span> 的方向——它<b>同時垂直於 r 與 F</b>。</p>
+<p>從上往下看逆時針轉，τ 朝上，螺帽往上退（鬆開）；順時針轉，τ 朝下，螺帽鎖緊。</p>
+<p class="ask">想一想：把 θ 從 90° 改成 270°，τ 與螺帽會怎樣？這說明 r × F 與 F × r 有什麼關係？</p>`},
+{t:'3 面積',h:'大小 = 平行四邊形面積',b:`<p>以 <span class="cr">r</span>、<span class="cf">F</span> 為兩邊的平行四邊形，底 |r|、高 |F| sin θ，所以</p>
+<div class="formula">|r × F| = |r||F| sin θ = 平行四邊形面積</div>
+<p>外積把「兩向量張出多大的面」與「這個面朝哪裡」打包成一個向量。</p>
+<p class="ask">想一想：面積何時最大？何時為 0？三角形面積怎麼求？</p>`},
+{t:'4 坐標',h:'坐標算法：三階行列式',b:`<p>把 F 調出仰角，τ 不再沿 z 軸。若 r = (r₁, r₂, r₃)，F = (F₁, F₂, F₃)：</p>
+<div class="formula">r × F = (r₂F₃ − r₃F₂, r₃F₁ − r₁F₃, r₁F₂ − r₂F₁)</div>
+<p>右邊讀數會即時代入；也可檢查 τ · r = 0、τ · F = 0。</p>
+<p class="ask">想一想：用 i, j, k 寫成三階行列式，展開後是不是同一個式子？</p>`}];
+$('tabs').innerHTML=scenes.map((s,i)=>`<button role="tab" id="tab${i}" aria-selected="${i==0}">${s.t}</button>`).join('');
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>a.map(x=>x*k);
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(...a);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const D=Math.PI/180,f2=x=>(Math.abs(x)<0.005?0:x).toFixed(2);
+let W=0,H=0,sc=60;
+function vecs(){
+  const R=+$('sR').value,F=+$('sF').value,th=+$('sT').value*D,ph=S.scene==3?+$('sP').value*D:0;
+  const r=[R*Math.cos(S.alpha),R*Math.sin(S.alpha),0];
+  const b=S.alpha+th;const f=[F*Math.cos(ph)*Math.cos(b),F*Math.cos(ph)*Math.sin(b),F*Math.sin(ph)];
+  return {r,f,t:cross(r,f),R,F,th};
+}
+function P(p){ // 3D → screen
+  const c=Math.cos(S.az),s=Math.sin(S.az);
+  const x=p[0]*c-p[1]*s,y=p[0]*s+p[1]*c;
+  return [W/2+sc*x,H*0.56-sc*(p[2]*Math.cos(S.el)+y*Math.sin(S.el))];
+}
+function line(a,b,col,w,dash){const A=P(a),B=P(b);ctx.beginPath();ctx.setLineDash(dash||[]);ctx.moveTo(...A);ctx.lineTo(...B);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.stroke();ctx.setLineDash([])}
+function arrow(a,b,col,w,label){
+  const A=P(a),B=P(b),dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);
+  if(L<2)return;const ux=dx/L,uy=dy/L,hl=Math.min(16,L*0.45),E=[B[0]-ux*hl*0.8,B[1]-uy*hl*0.8];
+  ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...E);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.stroke();
+  ctx.beginPath();ctx.moveTo(...B);ctx.lineTo(B[0]-ux*hl-uy*hl*0.45,B[1]-uy*hl+ux*hl*0.45);ctx.lineTo(B[0]-ux*hl+uy*hl*0.45,B[1]-uy*hl-ux*hl*0.45);ctx.closePath();ctx.fillStyle=col;ctx.fill();
+  if(label)text(label,B[0]+ux*14,B[1]+uy*14,col,true);
+}
+function text(s,x,y,col,bold){ctx.font=`${bold?'700 ':''}17px "Noto Sans TC",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.lineWidth=4;ctx.strokeStyle=css('--paper');ctx.strokeText(s,x,y);ctx.fillStyle=col;ctx.fillText(s,x,y)}
+function draw(){
+  const dpr=window.devicePixelRatio||1;W=fig.clientWidth;H=fig.clientHeight;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  sc=Math.min(W,H*1.2)/7;
+  const C={r:css('--r'),f:css('--f'),t:css('--t'),g:css('--grid'),m:css('--mute'),st:css('--steel'),a:css('--area'),ink:css('--ink')};
+  const v=vecs(),O=[0,0,S.h],fd=mul(v.f,0.5),tip=add(O,v.r);
+  // ground grid
+  for(let i=-3;i<=3;i++){line([i,-3,0],[i,3,0],C.g,1);line([-3,i,0],[3,i,0],C.g,1)}
+  line([0,0,0],[3.4,0,0],C.m,1.2);line([0,0,0],[0,3.4,0],C.m,1.2);
+  const X=P([3.7,0,0]),Y=P([0,3.7,0]),Z=P([0,0,3.3]);text('x',...X,C.m);text('y',...Y,C.m);text('z',...Z,C.m);
+  // bolt
+  line([0,0,-1.6],[0,0,3],C.st,Math.max(5,sc*0.13));
+  // nut (hexagon prism)
+  const hex=z=>[...Array(6)].map((_,i)=>[0.38*Math.cos(i*Math.PI/3+S.alpha),0.38*Math.sin(i*Math.PI/3+S.alpha),z]);
+  const top=hex(S.h+0.12),bot=hex(S.h-0.12);
+  ctx.fillStyle=C.st;ctx.globalAlpha=.35;
+  ctx.beginPath();top.map(P).forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+  for(let i=0;i<6;i++){line(top[i],top[(i+1)%6],C.st,2);line(bot[i],bot[(i+1)%6],C.st,1.5);line(top[i],bot[i],C.st,1.2)}
+  // parallelogram (scene 3,4)
+  if(S.scene>=2){const q=[O,tip,add(tip,fd),add(O,fd)].map(P);ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=C.a;ctx.fill();
+    line(add(O,fd),add(tip,fd),C.f,1.5,[5,5]);line(tip,add(tip,fd),C.r,1.5,[5,5]);line(O,add(O,fd),C.f,1.5,[5,5]);
+    const c=P(add(O,mul(add(v.r,fd),0.5)));text('面積 '+f2(len(v.t)),c[0],c[1],C.ink)}
+  // wrench body
+  const n=mul([-v.r[1],v.r[0],0],0.12/v.R);
+  const wq=[add(O,n),add(tip,n),add(tip,mul(n,-1)),add(O,mul(n,-1))].map(P);
+  ctx.beginPath();wq.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=C.st;ctx.globalAlpha=.5;ctx.fill();ctx.globalAlpha=1;
+  arrow(O,tip,C.r,4,'r');
+  // components of F (scene 1)
+  if(S.scene==0){const u=mul(v.r,1/v.R),fp=mul(u,dot(fd,u)),fq=sub(fd,fp);
+    line(tip,add(tip,fp),C.f,2,[4,5]);arrow(tip,add(tip,fq),C.f,2.5);
+    if(len(fq)>0.15){const L=P(add(add(tip,mul(fq,0.5)),mul(v.r,-0.3/v.R)));text('F⊥',L[0],L[1],C.f)}}
+  // angle arc θ
+  {const pts=[];const N=24,th=v.th,ua=S.alpha;for(let i=0;i<=N;i++){const a=ua+th*i/N;pts.push(P(add(tip,[0.45*Math.cos(a),0.45*Math.sin(a),0])))}
+   ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.strokeStyle=C.m;ctx.lineWidth=1.5;ctx.stroke();
+   const m=P(add(tip,[0.7*Math.cos(ua+th/2),0.7*Math.sin(ua+th/2),0]));if(S.scene<3)text('θ',m[0],m[1],C.m)}
+  if(S.scene!==0)line(tip,add(tip,mul(v.r,0.4/v.R)),C.r,1.2,[3,4]);
+  arrow(tip,add(tip,fd),C.f,4,'F');
+  // torque
+  if(S.scene>=1){const tz=v.t[2],dir=Math.sign(tz)||1;
+    arrow(O,add(O,mul(v.t,0.3)),C.t,5,'τ');
+    if(Math.abs(tz)>0.05&&S.scene==1){const pts=[];for(let i=0;i<=30;i++){const a=S.alpha+dir*(0.2+i/30*4.6);pts.push(P([0.75*Math.cos(a),0.75*Math.sin(a),S.h+0.35+i*0.012]))}
+      ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.strokeStyle=C.t;ctx.lineWidth=2.5;ctx.stroke();
+      const a=pts[29],b=pts[30];arrowHead(a,b,C.t)}}
+}
+function arrowHead(a,b,col){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,h=11;
+  ctx.beginPath();ctx.moveTo(b[0]+ux*4,b[1]+uy*4);ctx.lineTo(b[0]-ux*h-uy*h*.5,b[1]-uy*h+ux*h*.5);ctx.lineTo(b[0]-ux*h+uy*h*.5,b[1]-uy*h-ux*h*.5);ctx.closePath();ctx.fillStyle=col;ctx.fill()}
+function readout(){
+  const v=vecs(),vec=a=>`(${a.map(f2).join(', ')})`;
+  let h=`<dt>|τ| = |r||F|sin θ</dt><dd class="ct">${f2(v.R)} × ${f2(v.F)} × ${f2(Math.sin(v.th))} = ${f2(len(v.t))}</dd>`;
+  if(S.scene==0)h=`<dt>F⊥ = |F| sin θ</dt><dd class="cf">${f2(v.F*Math.abs(Math.sin(v.th)))} N</dd>`+h;
+  if(S.scene>=1){h+=`<dt>τ 方向</dt><dd class="ct">${Math.abs(v.t[2])<0.01?'無轉動':v.t[2]>0?'朝上（逆時針，鬆開）':'朝下（順時針，鎖緊）'}</dd>`}
+  if(S.scene==3){h=`<dt>r</dt><dd class="cr">${vec(v.r)}</dd><dt>F</dt><dd class="cf">${vec(v.f)}</dd><dt>τ = r × F</dt><dd class="ct">${vec(v.t)}</dd><dt>|τ|</dt><dd class="ct">${f2(len(v.t))}</dd><dt>τ·r ， τ·F</dt><dd>${f2(dot(v.t,v.r))} ， ${f2(dot(v.t,v.f))}</dd>`}
+  $('read').innerHTML=h;
+  $('oR').textContent=f2(v.R)+' m';$('oF').textContent=f2(v.F)+' N';$('oT').textContent=$('sT').value+'°';$('oP').textContent=$('sP').value+'°';
+}
+function setScene(i){S.scene=i;scenes.forEach((_,k)=>$('tab'+k).setAttribute('aria-selected',k==i));
+  $('lesson').innerHTML=`<h2>${scenes[i].h}</h2>${scenes[i].b}`;$('cP').hidden=i!=3;if(i!=3)$('sP').value=0;update()}
+function update(){readout();draw()}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setScene(+b.id.slice(3))});
+$('tabs').addEventListener('keydown',e=>{if(e.key=='ArrowRight'||e.key=='ArrowLeft'){const n=(S.scene+(e.key=='ArrowRight'?1:3))%4;setScene(n);$('tab'+n).focus()}});
+['sR','sF','sT','sP'].forEach(id=>$(id).addEventListener('input',update));
+let last=0;
+function tick(t){const dt=Math.min(0.05,(t-last)/1000||0);last=t;
+  if(S.play){const tz=vecs().t[2];S.alpha+=tz*0.12*dt;S.h+=tz*0.012*dt;if(S.h>1.6)S.h=-0.6;if(S.h<-0.6)S.h=1.6;update()}
+  requestAnimationFrame(tick)}
+$('play').addEventListener('click',()=>{S.play=!S.play;$('play').textContent=S.play?'❚❚ 暫停':'▶ 讓扳手轉起來'});
+$('reset').addEventListener('click',()=>{S.alpha=0.35;S.h=0;S.az=DEF.az;S.el=DEF.el;$('sR').value=2.5;$('sF').value=3;$('sT').value=90;$('sP').value=0;update()});
+let drag=null;
+fig.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,S.az,S.el];fig.setPointerCapture(e.pointerId)});
+fig.addEventListener('pointermove',e=>{if(!drag)return;S.az=drag[2]-(e.clientX-drag[0])*0.008;S.el=Math.max(-0.2,Math.min(1.45,drag[3]+(e.clientY-drag[1])*0.008));draw()});
+fig.addEventListener('pointerup',()=>drag=null);
+fig.addEventListener('dblclick',()=>{S.az=DEF.az;S.el=DEF.el;draw()});
+const ro=new ResizeObserver(draw);ro.observe(fig);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+setScene(0);
+requestAnimationFrame(tick);
+document.fonts&&document.fonts.ready.then(draw);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>打掃工作抽籤</title>
+<style>
+  :root{
+    --bg:#f5f2ea; --paper:#fffdf8; --ink:#2b2a27; --muted:#8a857a; --line:#e4ddcd;
+    --in:#2a8c82; --in-bg:#e3f2ef;
+    --trash:#5b8c2a; --trash-bg:#ecf3e1;
+    --out:#d07a1f; --out-bg:#fbeedd;
+    --lead:#5560b0; --lead-bg:#e8eaf7;
+    --accent:#c2412d;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;}
+  button{font:inherit;cursor:pointer}
+  header{position:sticky;top:0;z-index:5;background:rgba(245,242,234,.94);backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line);padding:14px 24px 12px}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between;max-width:1400px;margin:0 auto}
+  h1{font-size:24px;margin:0;letter-spacing:.04em}
+  h1 small{display:block;font-size:13px;font-weight:400;color:var(--muted);letter-spacing:0;margin-top:2px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .btn{border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:9px 16px;border-radius:999px;font-size:15px;transition:.15s}
+  .btn:hover{border-color:#cfc6b1;background:#fff}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--paper)}
+  .seg button{border:0;background:none;padding:9px 14px;font-size:15px;color:var(--muted)}
+  .seg button.on{background:var(--ink);color:#fff}
+
+  .status{max-width:1400px;margin:10px auto 0;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;color:var(--muted)}
+  .status b{color:var(--ink);font-size:16px}
+  .progress{flex:1;min-width:160px;height:6px;background:var(--line);border-radius:6px;overflow:hidden}
+  .progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+  .warn{max-width:1400px;margin:8px auto 0;font-size:14px;color:#8a5a00;background:#fff4d6;border:1px solid #f0dc9e;border-radius:10px;padding:6px 12px}
+  .warn:empty{display:none}
+
+  main{max-width:1400px;margin:0 auto;padding:18px 24px 60px}
+
+  /* pool */
+  .pool{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:18px}
+  .pool h3{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:500}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;
+    background:#fff;border:2px solid var(--ink);transition:.25s;position:relative}
+  .chip.used{opacity:.25;border-color:var(--muted)}
+  .chip.fixed{border-color:var(--lead);color:var(--lead);background:var(--lead-bg)}
+  .chip.out{border-style:dashed;border-color:#bbb;color:#bbb;background:transparent;text-decoration:line-through}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:2px solid var(--ink)}
+  .legend .l-fixed::before{border-color:var(--lead);background:var(--lead-bg)}
+  .legend .l-used::before{opacity:.3}
+  .legend .l-out::before{border-style:dashed;border-color:#bbb}
+
+  /* job view */
+  .cat{margin-bottom:22px}
+  .cat h2{font-size:18px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .cat h2::before{content:"";width:6px;height:20px;border-radius:3px;background:var(--c)}
+  .cat h2 span{font-size:13px;color:var(--muted);font-weight:400}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .job{background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:var(--radius);
+    padding:12px 14px;display:flex;flex-direction:column;gap:8px;transition:box-shadow .2s}
+  .job.active{box-shadow:0 0 0 3px var(--c)}
+  .job .name{font-weight:700;font-size:17px}
+  .job .desc{font-size:13px;color:var(--muted);line-height:1.5;flex:1}
+  .slots{display:flex;flex-wrap:wrap;gap:10px}
+  .slot{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0}
+  .slot .lbl{font-size:13px;color:var(--muted)}
+  .ball{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;
+    background:var(--cbg);color:var(--c);border:2px dashed var(--c);transition:transform .15s}
+  .slot.empty:hover .ball{transform:scale(1.08)}
+  .slot.filled{cursor:default}
+  .slot.filled .ball{background:var(--c);color:#fff;border-style:solid}
+  .slot.rolling .ball{background:#fff;border-style:solid}
+  .ball.pop{animation:pop .45s ease}
+  @keyframes pop{0%{transform:scale(1.35)}60%{transform:scale(.92)}100%{transform:scale(1)}}
+  .unassigned{background:var(--paper);border:1px dashed #cfc6b1;border-radius:var(--radius);padding:12px 14px;font-size:15px}
+  .unassigned:empty{display:none}
+
+  .c-in{--c:var(--in);--cbg:var(--in-bg)}
+  .c-trash{--c:var(--trash);--cbg:var(--trash-bg)}
+  .c-out{--c:var(--out);--cbg:var(--out-bg)}
+  .c-lead{--c:var(--lead);--cbg:var(--lead-bg)}
+
+  /* seat view */
+  .seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+  .seat{background:var(--paper);border:1px solid var(--line);border-top:5px solid var(--c,#ccc);border-radius:12px;padding:10px 12px;min-height:92px}
+  .seat .no{font-size:28px;font-weight:800;line-height:1}
+  .seat .no small{font-size:13px;font-weight:400;color:var(--muted);margin-left:2px}
+  .seat .job-n{font-weight:700;margin-top:6px;color:var(--c,var(--muted))}
+  .seat .job-d{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
+  .seat.out{opacity:.45;border-style:dashed}
+
+  /* overlay */
+  .overlay{position:fixed;inset:0;background:rgba(30,28,24,.72);display:none;place-items:center;z-index:20}
+  .overlay.show{display:grid}
+  .stage{background:var(--paper);border-radius:24px;padding:34px 48px 28px;text-align:center;min-width:min(520px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.35);border-top:10px solid var(--c)}
+  .stage .s-cat{font-size:15px;color:var(--c);font-weight:700;letter-spacing:.1em}
+  .stage .s-name{font-size:36px;font-weight:800;margin:6px 0 2px}
+  .stage .s-desc{font-size:16px;color:var(--muted);max-width:460px;margin:0 auto}
+  .bigball{width:180px;height:180px;margin:24px auto 10px;border-radius:50%;display:grid;place-items:center;
+    font-size:92px;font-weight:900;color:var(--c);background:var(--cbg);border:6px solid var(--c);font-variant-numeric:tabular-nums}
+  .bigball.done{background:var(--c);color:#fff;animation:pop .5s ease}
+  .stage .s-hint{font-size:18px;min-height:28px;font-weight:600}
+  .stage .s-btns{display:flex;gap:10px;justify-content:center;margin-top:16px}
+
+  /* settings */
+  dialog{border:0;border-radius:18px;padding:0;width:min(860px,94vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  dialog::backdrop{background:rgba(30,28,24,.5)}
+  .dlg{padding:22px 26px}
+  .dlg h2{margin:0 0 4px}
+  .dlg p{margin:0 0 14px;color:var(--muted);font-size:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .row label{font-size:14px}
+  input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  table.cfg{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+  table.cfg th,table.cfg td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:middle}
+  table.cfg input[type=text]{width:100%}
+  table.cfg input.num{width:64px}
+  .dlg-foot{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 26px;display:flex;gap:8px;justify-content:space-between}
+  .x{border:0;background:none;color:var(--muted);font-size:18px}
+
+  #printView{display:none}
+  @media print{
+    @page{size:A4;margin:14mm}
+    body{background:#fff}
+    header,main,.overlay,dialog{display:none!important}
+    #printView{display:block;font-size:12pt}
+    #printView h1{text-align:center;font-size:16pt;margin:0 0 10px}
+    #printView table{width:100%;border-collapse:collapse}
+    #printView th,#printView td{border:1px solid #000;padding:5px 8px}
+    #printView th{background:#eee}
+    #printView td.who{font-weight:700;white-space:nowrap}
+    #printView .foot{margin-top:8px;font-size:11pt}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1 id="title">打掃工作抽籤<small id="subtitle"></small></h1>
+    <div class="actions">
+      <div class="seg" role="tablist">
+        <button id="vJob" class="on">依工作</button><button id="vSeat">依座號</button>
+      </div>
+      <button class="btn primary" id="bNext">🎲 抽下一項</button>
+      <button class="btn" id="bAll">⚡ 一鍵全抽</button>
+      <button class="btn" id="bReset">↺ 重新抽籤</button>
+      <button class="btn" id="bPrint">🖨 列印</button>
+      <button class="btn" id="bCfg">⚙ 設定</button>
+    </div>
+  </div>
+  <div class="status">
+    <span>已抽 <b id="sDone">0</b> / <b id="sTotal">0</b> 個名額</span>
+    <span>籤筒剩 <b id="sPool">0</b> 人</span>
+    <div class="progress"><i id="sBar"></i></div>
+    <span id="sTime"></span>
+  </div>
+  <div class="warn" id="warn"></div>
+</header>
+
+<main>
+  <section id="jobView">
+    <div class="pool">
+      <h3>籤筒（座號）</h3>
+      <div class="chips" id="chips"></div>
+      <div class="legend"><span>待抽</span><span class="l-used">已抽出</span><span class="l-fixed">幹部（不抽）</span><span class="l-out">休學／不參加</span></div>
+    </div>
+    <div id="cats"></div>
+    <div class="unassigned" id="unassigned"></div>
+  </section>
+  <section id="seatView" hidden>
+    <div class="seats" id="seats"></div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="stage" id="stage">
+    <div class="s-cat" id="oCat"></div>
+    <div class="s-name" id="oName"></div>
+    <div class="s-desc" id="oDesc"></div>
+    <div class="bigball" id="oBall">?</div>
+    <div class="s-hint" id="oHint"></div>
+    <div class="s-btns">
+      <button class="btn" id="oClose">關閉</button>
+      <button class="btn primary" id="oNext">下一項 →</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="cfg">
+  <div class="dlg">
+    <h2>設定</h2>
+    <p>修改工作或名額後，會清除目前的抽籤結果。</p>
+    <div class="row">
+      <label>標題 <input type="text" id="cTitle" size="40"></label>
+    </div>
+    <div class="row">
+      <label>座號 1 到 <input type="number" id="cMax" class="num" min="1" max="99" style="width:70px"></label>
+      <label>休學／不參加的座號 <input type="text" id="cOut" placeholder="例如 18" size="14"></label>
+    </div>
+    <table class="cfg">
+      <thead><tr><th style="width:90px">類別</th><th style="width:170px">工作名稱</th><th>工作內容</th><th style="width:150px">名額／子標籤</th><th style="width:30px"></th></tr></thead>
+      <tbody id="cRows"></tbody>
+    </table>
+    <button class="btn" id="cAdd">＋ 新增工作</button>
+    <p style="margin-top:12px">「名額／子標籤」：填數字代表幾個人；或用逗號列出每個名額的標籤，例如「左,右」「班,師」。<br>幹部類請直接填座號，例如「10,14」，幹部不會進入籤筒。</p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn" id="cDefault">恢復預設</button>
+    <span><button class="btn" id="cCancel">取消</button> <button class="btn primary" id="cSave">儲存</button></span>
+  </div>
+</dialog>
+
+<div id="printView"></div>
+
+<script>
+const CATS = {
+  in:   {name:'內掃', cls:'c-in'},
+  trash:{name:'倒垃圾／回收', cls:'c-trash'},
+  out:  {name:'外掃', cls:'c-out'},
+  lead: {name:'幹部', cls:'c-lead'},
+};
+const DEFAULT = {
+  title:'新北市立泰山高中 115學年度第一學期 電機二甲',
+  maxSeat:33, excluded:[18],
+  jobs:[
+    {cat:'in',name:'講桌、板擦',desc:'擦拭、整理講桌上物品、打板擦',slots:['']},
+    {cat:'in',name:'黑板',desc:'以濕抹布擦拭黑板、板溝以及整理粉筆',slots:['左','右']},
+    {cat:'in',name:'講台',desc:'講台及講台周圍地板的掃拖',slots:['']},
+    {cat:'in',name:'內掃（一～二）',desc:'負責第一、二排地板及走道第一條之清掃',slots:['']},
+    {cat:'in',name:'內掃（三～四）',desc:'負責第三、四排地板及走道第二條之清掃',slots:['']},
+    {cat:'in',name:'內掃（五～六）',desc:'負責第五、六排地板及走道第三條之清掃',slots:['']},
+    {cat:'in',name:'內拖（一～二）',desc:'負責第一、二排地板及走道第一條拖地',slots:['']},
+    {cat:'in',name:'內拖（三～四）',desc:'負責第三、四排地板及走道第二條拖地',slots:['']},
+    {cat:'in',name:'內拖（五～六）',desc:'負責第五、六排地板及走道第三條拖地',slots:['']},
+    {cat:'in',name:'置物櫃',desc:'置物櫃／蒸飯箱灰塵擦拭、走道第四條掃拖',slots:['']},
+    {cat:'trash',name:'一般垃圾',desc:'每日倒一般垃圾（含裝垃圾袋）',slots:['班','師']},
+    {cat:'trash',name:'紙餐盒回收',desc:'每日倒紙餐盒回收、清洗回收籃',slots:['班','師']},
+    {cat:'trash',name:'寶特瓶回收',desc:'每日倒寶特瓶回收、清洗回收籃',slots:['班/師']},
+    {cat:'trash',name:'塑膠蓋回收',desc:'每日倒塑膠蓋回收、清洗回收籃',slots:['班/師']},
+    {cat:'trash',name:'塑膠杯回收',desc:'每日倒塑膠杯容器回收、清洗回收籃',slots:['班/師']},
+    {cat:'trash',name:'鋁箔包鐵鋁罐回收',desc:'每日倒鋁箔包、鐵鋁罐回收、清洗回收籃',slots:['班/師']},
+    {cat:'trash',name:'紙張類回收',desc:'每日倒紙類回收、清洗回收籃',slots:['師']},
+    {cat:'out',name:'外掃（洗手台）',desc:'教室外洗手台／濾網清潔',slots:['']},
+    {cat:'out',name:'外掃（教室前走廊）',desc:'掃教室前走廊，範圍：教室到電機辦公室',slots:['']},
+    {cat:'out',name:'外掃（工廠前走廊）',desc:'掃工廠前走廊、電機辦公室側走廊',slots:['']},
+    {cat:'out',name:'外掃（教室後走廊）',desc:'掃教室後走廊，範圍：教室到電機辦公室',slots:['']},
+    {cat:'out',name:'外掃（辦公室）',desc:'每週五教師辦公室地板掃、拖、洗手台清潔',slots:['','']},
+    {cat:'lead',name:'服務股長',desc:'檢查外掃、整理外掃掃具',slots:[''],fixed:[31]},
+    {cat:'lead',name:'衛生股長',desc:'檢查內掃、整理內掃掃具',slots:['',''],fixed:[10,14]},
+    {cat:'lead',name:'環保股長',desc:'檢查垃圾狀況，督促同學每日倒垃圾',slots:[''],fixed:[12]},
+    {cat:'lead',name:'科技股長',desc:'負責班級科技設備，不參與打掃工作',slots:['',''],fixed:[5,19]},
+  ]
+};
+const KEY = 'cleaning-lottery-v1';
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rand = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+
+let cfg, assign = {}, savedAt = null, view = 'job', busy = false, skip = false;
+
+function withIds(c){ c.jobs.forEach((j,i)=>{ j.id = j.id || ('j'+i+'_'+Math.random().toString(36).slice(2,6)); }); return c; }
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if(s && s.cfg){ cfg = withIds(s.cfg); assign = s.assign || {}; savedAt = s.savedAt || null; return; }
+  }catch(e){}
+  cfg = withIds(clone(DEFAULT));
+}
+function save(){
+  savedAt = Object.keys(assign).length ? new Date().toISOString() : null;
+  try{ localStorage.setItem(KEY, JSON.stringify({cfg, assign, savedAt})); }catch(e){ console.warn('無法儲存結果', e); }
+}
+
+/* ---------- model ---------- */
+const allSeats = () => Array.from({length:cfg.maxSeat},(_,i)=>i+1);
+const fixedSeats = () => cfg.jobs.filter(j=>j.fixed).flatMap(j=>j.fixed).filter(n=>n);
+function slotList(){ // draw-able slots in order
+  const out = [];
+  cfg.jobs.forEach(j=>{ if(!j.fixed) j.slots.forEach((lbl,i)=>out.push({job:j, i, lbl, key:j.id+':'+i})); });
+  return out;
+}
+function pool(){
+  const used = new Set([...fixedSeats(), ...Object.values(assign)]);
+  return allSeats().filter(n=>!cfg.excluded.includes(n) && !used.has(n));
+}
+function seatJob(){ // seat -> {job, lbl}
+  const m = {};
+  cfg.jobs.forEach(j=>{
+    if(j.fixed) j.fixed.forEach((n,i)=>{ if(n) m[n] = {job:j, lbl:j.slots[i]||''}; });
+    else j.slots.forEach((lbl,i)=>{ const n = assign[j.id+':'+i]; if(n) m[n] = {job:j, lbl}; });
+  });
+  return m;
+}
+
+/* ---------- render ---------- */
+function slotHTML(j, i, lbl, n){
+  const k = j.id+':'+i;
+  return `<button class="slot ${n?'filled':'empty'}" data-k="${k}" ${n?'tabindex="-1"':'title="點一下抽這個名額"'}>
+    ${lbl?`<span class="lbl">${esc(lbl)}</span>`:''}<span class="ball">${n||'?'}</span></button>`;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function render(){
+  $('subtitle').textContent = cfg.title;
+  document.title = '打掃工作抽籤｜' + cfg.title;
+  // chips
+  const p = new Set(pool()), fx = new Set(fixedSeats());
+  $('chips').innerHTML = allSeats().map(n=>{
+    let c = 'chip';
+    if(cfg.excluded.includes(n)) c+=' out'; else if(fx.has(n)) c+=' fixed'; else if(!p.has(n)) c+=' used';
+    return `<span class="${c}" data-n="${n}">${n}</span>`;
+  }).join('');
+  // cats
+  let h = '';
+  for(const [ck,cv] of Object.entries(CATS)){
+    const js = cfg.jobs.filter(j=>j.cat===ck);
+    if(!js.length) continue;
+    const cnt = js.reduce((s,j)=>s+j.slots.length,0);
+    h += `<div class="cat ${cv.cls}"><h2>${cv.name}<span>${cnt} 人${ck==='lead'?'（已指定，不抽籤）':''}</span></h2><div class="grid">`;
+    for(const j of js){
+      h += `<div class="job" data-j="${j.id}"><div class="name">${esc(j.name)}</div><div class="desc">${esc(j.desc)}</div><div class="slots">`;
+      j.slots.forEach((lbl,i)=>{
+        h += j.fixed
+          ? `<span class="slot filled">${lbl?`<span class="lbl">${esc(lbl)}</span>`:''}<span class="ball">${j.fixed[i]||'–'}</span></span>`
+          : slotHTML(j,i,lbl,assign[j.id+':'+i]);
+      });
+      h += `</div></div>`;
+    }
+    h += `</div></div>`;
+  }
+  $('cats').innerHTML = h;
+  // unassigned (only meaningful when all slots drawn)
+  const slots = slotList(), done = slots.filter(s=>assign[s.key]).length, left = pool();
+  $('unassigned').innerHTML = (done===slots.length && left.length && done>0)
+    ? `<b>尚未分配到工作的座號：</b>${left.join('、')}` : '';
+  // status
+  $('sDone').textContent = done; $('sTotal').textContent = slots.length; $('sPool').textContent = left.length;
+  $('sBar').style.width = (slots.length? done/slots.length*100 : 0) + '%';
+  $('sTime').textContent = savedAt ? '上次抽籤：' + new Date(savedAt).toLocaleString('zh-TW',{hour12:false}) : '';
+  const startPool = allSeats().filter(n=>!cfg.excluded.includes(n) && !fixedSeats().includes(n)).length;
+  $('warn').textContent = startPool!==slots.length
+    ? `⚠ 抽籤名額 ${slots.length} 個，但籤筒有 ${startPool} 人（${startPool>slots.length?`會有 ${startPool-slots.length} 人沒分到工作`:`會有 ${slots.length-startPool} 個名額抽不到人`}）。可到「⚙ 設定」調整名額。` : '';
+  $('bNext').disabled = $('bAll').disabled = busy || done===slots.length || !left.length;
+  $('bReset').disabled = busy || !done;
+  renderSeats(); renderPrint();
+}
+function renderSeats(){
+  const m = seatJob();
+  $('seats').innerHTML = allSeats().map(n=>{
+    if(cfg.excluded.includes(n)) return `<div class="seat out"><div class="no">${n}<small>號</small></div><div class="job-n">休學／不參加</div></div>`;
+    const a = m[n];
+    if(!a) return `<div class="seat"><div class="no">${n}<small>號</small></div><div class="job-n">—</div></div>`;
+    return `<div class="seat ${CATS[a.job.cat].cls}"><div class="no">${n}<small>號</small></div>
+      <div class="job-n">${esc(a.job.name)}${a.lbl?`（${esc(a.lbl)}）`:''}</div><div class="job-d">${esc(a.job.desc)}</div></div>`;
+  }).join('');
+}
+function renderPrint(){
+  const sum = {};
+  let rows = '';
+  for(const ck of Object.keys(CATS)){
+    for(const j of cfg.jobs.filter(j=>j.cat===ck)){
+      sum[ck] = (sum[ck]||0) + j.slots.length;
+      const who = j.slots.map((lbl,i)=>{
+        const n = j.fixed ? j.fixed[i] : assign[j.id+':'+i];
+        return (lbl?`(${lbl}) `:'') + (n||'　　');
+      }).join('、');
+      rows += `<tr><td>${esc(j.name)}（${j.slots.length}人）</td><td>${esc(j.desc)}</td><td class="who">${esc(who)}</td></tr>`;
+    }
+  }
+  const foot = Object.entries(sum).map(([k,v])=>`${CATS[k].name} ${v} 人`).join('、');
+  $('printView').innerHTML = `<h1>${esc(cfg.title)} 打掃工作分配表</h1>
+    <table><thead><tr><th>打掃工作</th><th>工作內容</th><th>負責人員（座號）</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="foot">以上${foot}。</div>`;
+}
+
+/* ---------- drawing ---------- */
+function pick(){ const p = pool(); return p[rand(p.length)]; }
+function ballOf(key){ return document.querySelector(`.slot[data-k="${CSS.escape(key)}"] .ball`); }
+
+async function rollInto(el, final, ms){ // fast flicker, decelerating
+  const p = pool(); let t = 0, d = 35;
+  while(t < ms && !skip){
+    el.textContent = p[rand(p.length)];
+    await sleep(d); t += d; d = Math.min(d*1.13, 260);
+  }
+  el.textContent = final;
+}
+
+let current = null;
+async function drawOne(slot){
+  if(busy || !slot || assign[slot.key] || !pool().length) return;
+  busy = true; skip = false; render();
+  current = slot;
+  const cv = CATS[slot.job.cat];
+  $('stage').className = 'stage ' + cv.cls;
+  $('oCat').textContent = cv.name;
+  $('oName').textContent = slot.job.name + (slot.lbl?`（${slot.lbl}）`:'');
+  $('oDesc').textContent = slot.job.desc;
+  const ball = $('oBall'); ball.className = 'bigball'; ball.textContent = '?';
+  $('oHint').textContent = '抽籤中…';
+  $('oNext').disabled = $('oClose').disabled = true;
+  $('overlay').classList.add('show');
+  const n = pick();
+  await rollInto(ball, n, 2000);
+  ball.classList.add('done');
+  $('oHint').textContent = `由 ${n} 號同學負責！`;
+  assign[slot.key] = n; save();
+  busy = false; render();
+  const b = ballOf(slot.key); if(b) b.classList.add('pop');
+  const more = nextSlot() && pool().length;
+  $('oNext').disabled = !more; $('oClose').disabled = false;
+  $('oNext').textContent = more ? '下一項 →' : '全部抽完';
+  (more ? $('oNext') : $('oClose')).focus();
+}
+const nextSlot = () => slotList().find(s=>!assign[s.key]);
+function closeOverlay(){ if(!busy) $('overlay').classList.remove('show'); }
+
+async function drawAll(){
+  if(busy) return;
+  busy = true; skip = false; render();
+  $('bAll').disabled = false; $('bAll').textContent = '⏭ 略過動畫';
+  for(const s of slotList()){
+    if(assign[s.key]) continue;
+    if(!pool().length) break;
+    const el = ballOf(s.key), job = el.closest('.job'), slotEl = el.closest('.slot');
+    job.classList.add('active'); slotEl.classList.add('rolling');
+    if(!skip) job.scrollIntoView({block:'nearest', behavior:'smooth'});
+    const n = pick();
+    await rollInto(el, n, 550);
+    assign[s.key] = n;
+    slotEl.classList.remove('rolling','empty'); slotEl.classList.add('filled');
+    if(!skip){ el.classList.add('pop'); }
+    job.classList.remove('active');
+    updateChip(n);
+    if(!skip) await sleep(120);
+  }
+  save(); busy = false; skip = false;
+  $('bAll').textContent = '⚡ 一鍵全抽';
+  render();
+}
+function updateChip(n){ const c = document.querySelector(`.chip[data-n="${n}"]`); if(c) c.classList.add('used'); }
+
+/* ---------- events ---------- */
+$('bNext').onclick = () => drawOne(nextSlot());
+$('bAll').onclick = () => busy ? (skip = true) : drawAll();
+$('bReset').onclick = () => { if(confirm('確定要清除所有抽籤結果、重新抽籤嗎？')){ assign = {}; save(); render(); } };
+$('bPrint').onclick = () => window.print();
+$('cats').addEventListener('click', e => {
+  const s = e.target.closest('.slot.empty'); if(!s || busy) return;
+  drawOne(slotList().find(x=>x.key===s.dataset.k));
+});
+$('oClose').onclick = closeOverlay;
+$('oNext').onclick = () => { const s = nextSlot(); if(s) drawOne(s); else closeOverlay(); };
+$('overlay').addEventListener('click', e => { if(e.target.id==='overlay') closeOverlay(); });
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape') closeOverlay();
+  if(e.key===' ' && $('overlay').classList.contains('show') && !busy){ e.preventDefault(); $('oNext').click(); }
+});
+function setView(v){
+  view = v; $('vJob').classList.toggle('on', v==='job'); $('vSeat').classList.toggle('on', v==='seat');
+  $('jobView').hidden = v!=='job'; $('seatView').hidden = v!=='seat';
+}
+$('vJob').onclick = () => setView('job');
+$('vSeat').onclick = () => setView('seat');
+
+/* ---------- settings ---------- */
+let draft;
+function parseNums(s){ return String(s).split(/[,，、\s]+/).map(x=>parseInt(x,10)).filter(n=>n>0); }
+function rowHTML(j,i){
+  const val = j.cat==='lead'
+    ? (j.fixed||[]).join(',')
+    : (j.slots.every(s=>!s) ? String(j.slots.length) : j.slots.join(','));
+  return `<tr data-i="${i}">
+    <td><select data-f="cat">${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${k===j.cat?'selected':''}>${v.name}</option>`).join('')}</select></td>
+    <td><input type="text" data-f="name" value="${esc(j.name)}"></td>
+    <td><input type="text" data-f="desc" value="${esc(j.desc)}"></td>
+    <td><input type="text" data-f="slots" value="${esc(val)}" placeholder="${j.cat==='lead'?'座號':'人數或標籤'}"></td>
+    <td><button class="x" data-del="${i}" title="刪除">✕</button></td></tr>`;
+}
+function openCfg(c){
+  draft = clone(c);
+  $('cTitle').value = draft.title; $('cMax').value = draft.maxSeat; $('cOut').value = draft.excluded.join(',');
+  $('cRows').innerHTML = draft.jobs.map(rowHTML).join('');
+  if(!$('cfg').open) $('cfg').showModal();
+}
+function readCfg(){
+  const c = {title:$('cTitle').value.trim()||DEFAULT.title, maxSeat:Math.max(1,parseInt($('cMax').value,10)||33),
+             excluded:parseNums($('cOut').value), jobs:[]};
+  $('cRows').querySelectorAll('tr').forEach(tr=>{
+    const g = f => tr.querySelector(`[data-f="${f}"]`).value.trim();
+    const old = draft.jobs[+tr.dataset.i] || {};
+    const j = {id:old.id, cat:g('cat'), name:g('name'), desc:g('desc')};
+    if(!j.name) return;
+    const v = g('slots');
+    if(j.cat==='lead'){ j.fixed = parseNums(v); j.slots = j.fixed.map((_,i)=>(old.slots||[])[i]||''); if(!j.fixed.length){ j.fixed=[0]; j.slots=['']; } }
+    else if(/^\d+$/.test(v)) j.slots = Array(Math.max(1,+v)).fill('');
+    else j.slots = v ? v.split(/[,，、]/).map(s=>s.trim()) : [''];
+    c.jobs.push(j);
+  });
+  return withIds(c);
+}
+$('bCfg').onclick = () => openCfg(cfg);
+$('cAdd').onclick = () => { draft = readCfg(); draft.jobs.push({cat:'in',name:'新工作',desc:'',slots:['']}); withIds(draft); openCfg(draft); };
+$('cRows').addEventListener('click', e => { const d = e.target.dataset.del; if(d!==undefined){ e.preventDefault(); e.target.closest('tr').remove(); } });
+$('cCancel').onclick = () => $('cfg').close();
+$('cDefault').onclick = () => openCfg(withIds(clone(DEFAULT)));
+$('cSave').onclick = () => {
+  const c = readCfg();
+  const changed = JSON.stringify(c) !== JSON.stringify(cfg);
+  if(changed && Object.keys(assign).length && !confirm('儲存設定會清除目前的抽籤結果，確定嗎？')) return;
+  if(changed){ cfg = c; assign = {}; save(); }
+  $('cfg').close(); render();
+};
+
+load(); render();
+</script>
+</body>
+</html>
