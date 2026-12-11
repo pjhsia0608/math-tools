@@ -123,6 +123,8 @@
   table.cfg input[type=text]{width:100%}
   table.cfg input.num{width:64px}
   .dlg-foot{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 26px;display:flex;gap:8px;justify-content:space-between}
+  dialog.ask{width:min(420px,92vw)}
+  dialog.ask p{font-size:16px;color:var(--ink);margin:8px 0 0}
   .x{border:0;background:none;color:var(--muted);font-size:18px}
 
   #printView{display:none}
@@ -214,6 +216,17 @@
   <div class="dlg-foot">
     <button class="btn" id="cDefault">恢復預設</button>
     <span><button class="btn" id="cCancel">取消</button> <button class="btn primary" id="cSave">儲存</button></span>
+  </div>
+</dialog>
+
+<dialog id="ask" class="ask">
+  <div class="dlg">
+    <h2 id="askTitle">確認</h2>
+    <p id="askMsg"></p>
+  </div>
+  <div class="dlg-foot" style="justify-content:flex-end">
+    <button class="btn" id="askNo">取消</button>
+    <button class="btn primary" id="askYes">確定</button>
   </div>
 </dialog>
 
@@ -451,7 +464,24 @@ function updateChip(n){ const c = document.querySelector(`.chip[data-n="${n}"]`)
 /* ---------- events ---------- */
 $('bNext').onclick = () => drawOne(nextSlot());
 $('bAll').onclick = () => busy ? (skip = true) : drawAll();
-$('bReset').onclick = () => { if(confirm('確定要清除所有抽籤結果、重新抽籤嗎？')){ assign = {}; save(); render(); } };
+// 網頁內建確認視窗（瀏覽器的 confirm() 在部分環境會被擋掉、直接回傳「取消」）
+function ask(title, msg, yesText='確定'){
+  return new Promise(resolve=>{
+    const d = $('ask');
+    $('askTitle').textContent = title; $('askMsg').textContent = msg; $('askYes').textContent = yesText;
+    const done = v => { d.onclose = null; d.close(); resolve(v); };
+    $('askYes').onclick = () => done(true);
+    $('askNo').onclick = () => done(false);
+    d.onclose = () => resolve(false); // 按 Esc
+    d.showModal(); $('askNo').focus();
+  });
+}
+$('bReset').onclick = async () => {
+  if(busy) return;
+  if(await ask('重新抽籤', '確定要清除所有抽籤結果、重新抽籤嗎？', '清除並重抽')){
+    assign = {}; save(); render(); scrollTo({top:0, behavior:'smooth'});
+  }
+};
 $('bPrint').onclick = () => window.print();
 $('cats').addEventListener('click', e => {
   const s = e.target.closest('.slot.empty'); if(!s || busy) return;
@@ -512,10 +542,10 @@ $('cAdd').onclick = () => { draft = readCfg(); draft.jobs.push({cat:'in',name:'�
 $('cRows').addEventListener('click', e => { const d = e.target.dataset.del; if(d!==undefined){ e.preventDefault(); e.target.closest('tr').remove(); } });
 $('cCancel').onclick = () => $('cfg').close();
 $('cDefault').onclick = () => openCfg(withIds(clone(DEFAULT)));
-$('cSave').onclick = () => {
+$('cSave').onclick = async () => {
   const c = readCfg();
   const changed = JSON.stringify(c) !== JSON.stringify(cfg);
-  if(changed && Object.keys(assign).length && !confirm('儲存設定會清除目前的抽籤結果，確定嗎？')) return;
+  if(changed && Object.keys(assign).length && !(await ask('儲存設定', '儲存設定會清除目前的抽籤結果，確定嗎？'))) return;
   if(changed){ cfg = c; assign = {}; save(); }
   $('cfg').close(); render();
 };
